@@ -17,3 +17,17 @@ for bundle in \
         exit 1
     fi
 done
+
+# A valid signature alone does not make an extension discoverable. PlugInKit
+# rejects Finder extensions signed without the sandbox entitlement.
+EXT="$APP/Contents/PlugIns/SuperRClickFinderSync.appex"
+entitlements="$(codesign -d --entitlements - --xml "$EXT" 2>/dev/null)"
+sandboxed="$(plutil -extract 'com\.apple\.security\.app-sandbox' raw -o - - <<< "$entitlements")"
+if [ "$sandboxed" != true ]; then
+    echo "Finder extension is missing its sandbox entitlement: $EXT" >&2
+    exit 1
+fi
+if [ ! -x "$APP/Contents/Resources/RepairFinderExtension.command" ]; then
+    echo "Missing executable Finder repair tool: $APP" >&2
+    exit 1
+fi

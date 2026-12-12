@@ -104,6 +104,7 @@ final class AppCoordinator {
     var isRefreshingSetupStatus = false
     var finderExtensionStatus: SetupCapabilityStatus = .actionRequired
     var finderExtensionDetail = L("Super RClick 尚未确认 Finder 扩展是否可用。", "Super RClick has not yet confirmed whether the Finder extension is available.")
+    var canRepairFinderExtension = false
     var lastSetupRefreshAt: Date?
     var isPresentingBatchRename = false
     var isApplyingBatchRename = false
@@ -243,17 +244,54 @@ final class AppCoordinator {
         isRefreshingSetupStatus = true
         defer { isRefreshingSetupStatus = false }
 
+        let appURL = Bundle.main.bundleURL.resolvingSymlinksInPath()
+        let applications = [URL(fileURLWithPath: "/Applications", isDirectory: true),
+                            RealUserDirectories.homeDirectory().appendingPathComponent("Applications", isDirectory: true)]
+        let isInstalled = applications.contains { $0.standardizedFileURL == appURL.deletingLastPathComponent().standardizedFileURL }
+        let extensionURL = appURL.appendingPathComponent("Contents/PlugIns/SuperRClickFinderSync.appex")
+        let extensionBundle = Bundle(url: extensionURL)
+        let hasExtension = extensionBundle?.bundleIdentifier == "com.haoqiqin.SuperRClick.FinderSync"
+        canRepairFinderExtension = isInstalled && hasExtension
+        guard isInstalled && hasExtension else {
+            finderExtensionStatus = .actionRequired
+            finderExtensionDetail = !hasExtension
+                ? L("应用内缺少 Finder 扩展，请重新安装完整应用。", "The bundled Finder extension is missing. Reinstall the complete app.")
+                : L("请先将 SuperRClick.app 移到“应用程序”，并打开那里的副本，再启用 Finder 扩展。", "Move SuperRClick.app to Applications and launch that copy before enabling the Finder extension.")
+            lastSetupRefreshAt = Date()
+            return
+        }
         let isEnabled = FIFinderSyncController.isExtensionEnabled
         finderExtensionStatus = isEnabled ? .ready : .actionRequired
         finderExtensionDetail = isEnabled
             ? L("Finder 扩展已启用。请在 Finder 中右键点击文件，确认菜单是否显示。", "Finder extension is enabled. Right-click a file in Finder to check the menu.")
-            : L("请在“系统设置 → 通用 → 登录项与扩展”中启用 Super RClick 的 Finder 扩展。", "Enable the Super RClick Finder extension in System Settings → General → Login Items & Extensions.")
+            : L("Finder 扩展尚未启用。如果系统设置中找不到 Super RClick，请点击“修复 Finder 扩展”；注册完成后仍需在系统设置中启用。", "The Finder extension is not enabled. If Super RClick is missing from System Settings, choose Repair Finder Extension, then enable it in Settings.")
         lastSetupRefreshAt = Date()
     }
 
     func openFinderExtensionsSettings() {
         guard !Self.isIsolatedPreview else { return }
         FIFinderSyncController.showExtensionManagementInterface()
+    }
+
+    func repairFinderExtension() {
+        guard !Self.isIsolatedPreview else { return }
+        refreshSetupStatus()
+        guard canRepairFinderExtension else { return }
+        guard let scriptURL = Bundle.main.url(forResource: "RepairFinderExtension", withExtension: "command"),
+              let terminalURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else {
+            statusBanner = StatusBanner(tone: .error, title: L("无法打开修复工具", "Repair tool unavailable"),
+                                        detail: L("请重新安装完整应用后重试。", "Reinstall the complete app and try again."))
+            return
+        }
+        // User-initiated Terminal operation; do not run pluginkit as a sandboxed
+        // child process or claim registration succeeded before it is verified.
+        NSWorkspace.shared.open([scriptURL], withApplicationAt: terminalURL, configuration: .init()) { [weak self] _, error in
+            guard let error else { return }
+            let message = error.localizedDescription
+            Task { @MainActor [weak self] in
+                self?.statusBanner = StatusBanner(tone: .error, title: L("无法打开修复工具", "Could not open repair tool"), detail: message)
+            }
+        }
     }
 
     func openAccessibilitySettings() {

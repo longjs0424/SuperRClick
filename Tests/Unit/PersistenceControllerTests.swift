@@ -2,6 +2,40 @@ import XCTest
 @testable import Shared
 
 final class PersistenceControllerTests: XCTestCase {
+    func testUnwritableAppGroupFallsBackToPrivateSharedStore() throws {
+        let manager = GroupFileManager()
+        let group = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try manager.createDirectory(at: group, withIntermediateDirectories: true,
+                                    attributes: [.posixPermissions: 0o500])
+        manager.groupURL = group
+        defer {
+            try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: group.path)
+            try? manager.removeItem(at: group)
+        }
+        let container = AppGroupContainer(groupIdentifier: "test.group", fallbackFolderName: "SuperRClickTest-\(UUID().uuidString)")
+        let controller = try container.makePersistenceController(fileManager: manager)
+        let fallback = controller.stateFileURL.deletingLastPathComponent()
+        defer { try? manager.removeItem(at: fallback) }
+        XCTAssertNotEqual(fallback, group)
+        let permissions = try manager.attributesOfItem(atPath: fallback.path)[.posixPermissions] as? NSNumber
+        XCTAssertEqual(permissions?.intValue, 0o700)
+        let state = PersistenceState(pinnedActions: [PinnedAction(actionID: "compress-items", order: 0)])
+        try controller.saveState(state)
+        XCTAssertEqual(try controller.loadState().pinnedActions, state.pinnedActions)
+        // A separately constructed extension container must resolve the same store.
+        XCTAssertEqual(try container.resolveDirectory(fileManager: manager), fallback)
+    }
+
+    func testWritableAppGroupRemainsSelectedAndProbeIsRemoved() throws {
+        let manager = GroupFileManager()
+        let group = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        manager.groupURL = group
+        defer { try? manager.removeItem(at: group) }
+        let container = AppGroupContainer(groupIdentifier: "test.group")
+        XCTAssertEqual(try container.resolveDirectory(fileManager: manager), group)
+        XCTAssertTrue(try manager.contentsOfDirectory(atPath: group.path).isEmpty)
+    }
+
     func testStateRoundTripsThroughDisk() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let controller = PersistenceController(storageDirectory: directory)
@@ -89,5 +123,12 @@ final class PersistenceControllerTests: XCTestCase {
 
         XCTAssertTrue(loaded.monitoredFolders.isEmpty)
         XCTAssertTrue(loaded.workspaceProfiles.isEmpty)
+    }
+}
+
+private final class GroupFileManager: FileManager, @unchecked Sendable {
+    var groupURL: URL?
+    override func containerURL(forSecurityApplicationGroupIdentifier groupIdentifier: String) -> URL? {
+        groupURL
     }
 }

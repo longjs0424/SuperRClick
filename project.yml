@@ -44,6 +44,7 @@ targets:
       - path: Extensions/AppIntents
     resources:
       - path: App/Assets.xcassets
+      - path: App/Resources/RepairFinderExtension.command
     dependencies:
       - target: SuperRClickCore
       - target: SuperRClickFinderSync

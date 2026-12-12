@@ -4,6 +4,16 @@
 
 <h1 align="center">Super RClick</h1>
 
+## Finder 修复版 / Finder integration fix
+
+This fork of [CalvinQin/SuperRClick](https://github.com/CalvinQin/SuperRClick) adds Finder registration repair, clearer setup checks, and a writable shared configuration fallback for local preview builds.
+
+**[下载 Finder 修复版 / Download Finder Fix](https://github.com/longjs0424/SuperRClick/releases/tag/finder-fix-2026-12-12)** · [Changes, installation and validation](docs/release/finder-fix-2026-12-12.md)
+
+系统设置找不到扩展时，在使用向导首页选择“修复 Finder 扩展”。部分 macOS 将 Finder Sync 列在“文件提供程序”下。已在 Apple Silicon / macOS 27.2.1 实测右键新建文件及菜单设置同步；包含 Intel 二进制，但未做 Intel 真机验证。
+
+This is an ad-hoc-signed community build, not an Apple-notarized release. Original project documentation follows below.
+
 <p align="center">
   Native macOS Finder right-click tools. Rename, compress, create files and build your own menu actions.<br>
   原生 Mac 右键助手：批量重命名、压缩、新建文件、图片转换与自定义动作。
@@ -52,6 +62,10 @@ Regex renaming, find-and-replace, WebP export, arbitrary drag-to-reorder menus a
 5. Return to the guide and confirm that the menu appeared and the action succeeded. You can leave setup unfinished and reopen it from **Settings → Open Setup Wizard**.
 
 The current Finder extension monitors your home folder and its subfolders. External drives and unrelated system directories are outside that scope. Monitoring does not grant Full Disk Access.
+
+If Super RClick is missing from the extension list, launch the copy in Applications and choose **Repair Finder Extension** on the first page of the setup guide. This opens a bundled tool in Terminal to validate the signature and sandbox entitlement, refresh registration, and confirm the installed extension's path. It then opens System Settings; enable Super RClick there and return to the guide. On some macOS versions, look under **By App → SuperRClick** or **File Providers**. Repair does not enable extensions or restart Finder. A missing bundled extension requires reinstalling the complete app.
+
+中文：系统设置找不到扩展时，请先从“应用程序”打开 SuperRClick，再在向导首页点击“修复 Finder 扩展”。终端工具会检查签名、重新注册并确认安装路径，然后打开系统设置。请在“按 App → SuperRClick”中查找；部分系统将其显示在“文件提供程序”下。注册后需要手动启用，再回到向导实测。若提示扩展文件缺失，请重新安装完整应用。
 
 **Desktop background:** keep the main app running and use **Option + right-click**. This optional feature requires separate Accessibility and Input Monitoring grants. Ordinary Finder menus do not require those two grants.
 

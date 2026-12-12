@@ -85,6 +85,9 @@ struct SetupCenterView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { coordinator.refreshSetupStatus() }
         }
+        .onChange(of: selectedTab) { _, _ in
+            coordinator.refreshSetupStatus()
+        }
     }
 
     private var verificationPage: some View {
@@ -128,59 +131,69 @@ struct SetupCenterView: View {
     // MARK: - Pages
     
     private var welcomePage: some View {
-        VStack(spacing: 30) {
-            Image(nsImage: NSApplication.shared.applicationIconImage)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: 80, height: 80)
-                .padding(.top, 40)
+        ScrollView {
+            VStack(spacing: 20) {
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 80, height: 80)
+                    .padding(.top, 20)
             
-            VStack(spacing: 12) {
-                Text(L("欢迎使用 Super RClick", "Welcome to Super RClick"))
-                    .font(.largeTitle.weight(.semibold))
+                VStack(spacing: 12) {
+                    Text(L("欢迎使用 Super RClick", "Welcome to Super RClick"))
+                        .font(.largeTitle.weight(.semibold))
                 
-                Text(L("在系统设置中启用 Finder 扩展，即可从右键菜单使用你的动作。", "Enable the Finder extension in System Settings to access your actions from the context menu."))
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 40)
-            }
-            
-            GroupBox {
-                HStack(spacing: 16) {
-                    Image(rclick: "folder.badge.gearshape")
-                        .font(.title2)
-                        .foregroundStyle(.blue)
-                    
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(coordinator.finderExtensionStatus == .ready
-                             ? L("Finder 扩展已启用", "Finder Extension Enabled")
-                             : L("Finder 扩展", "Finder Extension"))
-                            .font(.headline)
-                        Text(coordinator.finderExtensionDetail)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    
-                    Spacer()
-                    
-                    if coordinator.finderExtensionStatus == .ready {
-                        Image(rclick: "checkmark.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(.green)
-                    } else {
-                        Button(L("打开扩展设置", "Open Extension Settings")) {
-                            coordinator.openFinderExtensionsSettings()
-                        }
-                        .disabled(AppCoordinator.isIsolatedPreview)
-                        .accessibilityIdentifier("setup.openFinderExtensions")
-                    }
+                    Text(L("在系统设置中启用 Finder 扩展，即可从右键菜单使用你的动作。", "Enable the Finder extension in System Settings to access your actions from the context menu."))
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 40)
                 }
-                .padding(8)
-            }
-            .padding(.horizontal, 40)
             
-            Spacer()
+                GroupBox {
+                    HStack(spacing: 16) {
+                        Image(rclick: "folder.badge.gearshape")
+                            .font(.title2)
+                            .foregroundStyle(.blue)
+                    
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(coordinator.finderExtensionStatus == .ready
+                                 ? L("Finder 扩展已启用", "Finder Extension Enabled")
+                                 : L("Finder 扩展", "Finder Extension"))
+                                .font(.headline)
+                            Text(coordinator.finderExtensionDetail)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    
+                        Spacer()
+                    
+                        if coordinator.finderExtensionStatus == .ready {
+                            Image(rclick: "checkmark.circle.fill")
+                                .font(.title2)
+                                .foregroundStyle(.green)
+                        } else {
+                            VStack(alignment: .trailing, spacing: 8) {
+                                Button(L("打开扩展设置", "Open Extension Settings")) {
+                                    coordinator.openFinderExtensionsSettings()
+                                }
+                                .disabled(AppCoordinator.isIsolatedPreview)
+                                .accessibilityIdentifier("setup.openFinderExtensions")
+                                Button(L("修复 Finder 扩展", "Repair Finder Extension")) {
+                                    coordinator.repairFinderExtension()
+                                }
+                                .disabled(AppCoordinator.isIsolatedPreview || !coordinator.canRepairFinderExtension)
+                                .help(L("在终端中检查并重新注册扩展，然后打开系统设置。", "Check and re-register the extension in Terminal, then open System Settings."))
+                                .accessibilityIdentifier("setup.repairFinderExtension")
+                            }
+                        }
+                    }
+                    .padding(8)
+                }
+                .padding(.horizontal, 40)
+            
+                Spacer()
+            }
         }
     }
     
